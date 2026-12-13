@@ -1,0 +1,6 @@
+*
+!infrastructure/
+infrastructure/*
+!infrastructure/airflow/
+!infrastructure/airflow/Dockerfile
+!infrastructure/airflow/dbt-requirements.txt

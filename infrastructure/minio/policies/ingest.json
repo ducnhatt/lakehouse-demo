@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketLocation"],
+      "Resource": ["arn:aws:s3:::lakehouse"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::lakehouse"],
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "warehouse/bronze",
+            "warehouse/bronze/*",
+            "warehouse/observability",
+            "warehouse/observability/*",
+            "warehouse/quarantine",
+            "warehouse/quarantine/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject",
+        "s3:AbortMultipartUpload",
+        "s3:ListMultipartUploadParts"
+      ],
+      "Resource": [
+        "arn:aws:s3:::lakehouse/warehouse/bronze/*",
+        "arn:aws:s3:::lakehouse/warehouse/observability/*",
+        "arn:aws:s3:::lakehouse/warehouse/quarantine/*"
+      ]
+    }
+  ]
+}

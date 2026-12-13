@@ -1,0 +1,63 @@
+# Standalone Ranger lab. Integrate Trino after Admin and audit storage are verified.
+name: lakehouse-ranger
+
+services:
+  ranger-db:
+    image: apache/ranger-db:2.9.0
+    environment:
+      POSTGRES_PASSWORD: ${RANGER_POSTGRES_PASSWORD:?Set RANGER_POSTGRES_PASSWORD in .env}
+      RANGER_DB_USER: rangeradmin
+      RANGER_DB_PASSWORD: ${RANGER_DB_PASSWORD:?Set RANGER_DB_PASSWORD in .env}
+    volumes:
+      - ranger-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+  ranger-solr:
+    image: apache/ranger-solr:2.9.0
+    command: ["solr-precreate", "ranger_audits", "/opt/solr/server/solr/configsets/ranger_audits/"]
+    volumes:
+      - ranger-solr-data:/var/solr
+    healthcheck:
+      test: ["CMD-SHELL", "curl --fail --silent 'http://localhost:8983/solr/ranger_audits/admin/ping' > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped
+    networks:
+      - default
+      - lakehouse-security
+
+  ranger-admin:
+    image: apache/ranger:2.9.0
+    environment:
+      POSTGRES_PASSWORD: ${RANGER_POSTGRES_PASSWORD:?Set RANGER_POSTGRES_PASSWORD in .env}
+      RANGER_DB_USER: rangeradmin
+      # This image also uses RANGER_DB_PASSWORD to initialize the Ranger admin password.
+      RANGER_DB_PASSWORD: ${RANGER_DB_PASSWORD:?Set RANGER_DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:6080:6080"
+    volumes:
+      - ./infrastructure/trino/tls/ranger-trino-truststore.jks:/etc/ranger/certs/trino-truststore.jks:ro
+    depends_on:
+      ranger-db:
+        condition: service_healthy
+      ranger-solr:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - default
+      - lakehouse-security
+
+volumes:
+  ranger-db-data:
+  ranger-solr-data:
+networks:
+  lakehouse-security:
+    external: true

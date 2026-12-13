@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Odoo Lakehouse Simulator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-alt: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    a:hover {
+      text-decoration: underline;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 18px 20px 40px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--panel);
+      border: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .dot.ok {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .dot.warn {
+      background: var(--amber);
+      box-shadow: 0 0 6px var(--amber);
+    }
+
+    .dot.err {
+      background: var(--red);
+      box-shadow: 0 0 6px var(--red);
+    }
+
+    .links-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.8rem;
+      margin-top: 4px;
+    }
+
+    /* Presets */
+    .section-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 10px;
+    }
+
+    .presets-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .preset-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      transition: border-color 0.15s;
+    }
+
+    .preset-card:hover {
+      border-color: var(--accent);
+    }
+
+    .preset-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preset-name {
+      font-weight: 600;
+      font-size: 0.88rem;
+    }
+
+    .badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    .badge.warn {
+      background: rgba(245, 158, 11, 0.18);
+      color: var(--amber);
+    }
+
+    .badge.danger {
+      background: rgba(239, 68, 68, 0.18);
+      color: var(--red);
+    }
+
+    .badge.ok {
+      background: rgba(34, 197, 94, 0.18);
+      color: var(--green);
+    }
+
+    .badge.purple {
+      background: rgba(168, 85, 247, 0.18);
+      color: var(--purple);
+    }
+
+    .preset-desc {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.02rem;
+    }
+
+    .card h3 {
+      margin: 14px 0 8px;
+      font-size: 0.9rem;
+      color: var(--accent);
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+      background: var(--panel-alt);
+    }
+
+    .tab-btn.active {
+      color: #0f172a;
+      background: var(--accent);
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    input[type="password"],
+    select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 9px;
+      border-radius: 7px;
+      font-size: 0.86rem;
+      width: 100%;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.84rem;
+      background: var(--panel-alt);
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .checkbox-row input {
+      width: auto;
+    }
+
+    /* Buttons */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      align-items: center;
+    }
+
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.05s;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-green {
+      background: var(--green);
+      color: #052e16;
+    }
+
+    .btn-amber {
+      background: var(--amber);
+      color: #451a03;
+    }
+
+    .btn-red {
+      background: var(--red);
+      color: #fff;
+    }
+
+    .btn-ghost {
+      background: var(--panel-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.76rem;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+    }
+
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+    }
+
+    /* Metrics Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .kpi {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+
+    .kpi-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+
+    .kpi-lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* Event Log */
+    .log-box {
+      max-height: 360px;
+      overflow-y: auto;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+    }
+
+    .log-line {
+      padding: 4px 6px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
+      display: flex;
+      gap: 8px;
+    }
+
+    .log-ts {
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .log-lvl {
+      font-weight: 700;
+      min-width: 56px;
+      text-transform: uppercase;
+    }
+
+    .log-lvl.success {
+      color: var(--green);
+    }
+
+    .log-lvl.info {
+      color: var(--accent);
+    }
+
+    .log-lvl.warning {
+      color: var(--amber);
+    }
+
+    .log-lvl.error {
+      color: var(--red);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 999;
+      background: #0b1120;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      max-width: 420px;
+    }
+
+    /* Credentials Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      z-index: 900;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      width: 92%;
+      max-width: 420px;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    .hint {
+      font-size: 0.77rem;
+      color: var(--muted);
+      margin: 4px 0 0;
+    }
+
+    .scroll-table {
+      max-height: 290px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <!-- Top Bar -->
+    <div class="topbar">
+      <div class="brand">
+        <h1>Odoo Lakehouse Update Simulator</h1>
+        <p>Controllable row generator, schema-drift lab &amp; late-arrival workbench for Bronze → Silver showcases</p>
+        <div class="links-row">
+          <a href="http://localhost:8069" target="_blank">Odoo UI (:8069)</a>
+          <a href="http://localhost:8082" target="_blank">Airflow (:8082)</a>
+          <a href="http://localhost:8443" target="_blank">Trino (:8080)</a>
+          <a href="http://localhost:8081" target="_blank">Spark (:8081)</a>
+          <a href="http://localhost:9001" target="_blank">MinIO (:9001)</a>
+          <a href="/docs" target="_blank">FastAPI Swagger (/docs)</a>
+        </div>
+      </div>
+      <div class="status-strip">
+        <span class="pill" id="pg-pill"><span class="dot" id="pg-dot"></span><span id="pg-text">Postgres:
+            ...</span></span>
+        <span class="pill" id="odoo-pill" style="cursor:pointer;" onclick="openCredsModal()"
+          title="Click to change Odoo XML-RPC login">
+          <span class="dot" id="odoo-dot"></span><span id="odoo-text">Odoo: ...</span>
+        </span>
+        <span class="pill" id="stream-pill"><span class="dot" id="stream-dot"></span><span id="stream-text">Stream:
+            idle</span></span>
+        <button class="btn-ghost btn-sm" onclick="refreshAll()">Refresh</button>
+      </div>
+    </div>
+
+    <!-- Showcase Presets -->
+    <p class="section-title">1-Click Showcase Presets</p>
+    <div class="presets-grid" id="presets-grid"></div>
+
+    <!-- Main Layout -->
+    <div class="main-grid">
+      <!-- Left Column: Interactive Labs -->
+      <div>
+        <div class="card">
+          <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('rows', this)">1. Row Generator (Manual &amp;
+              Periodic)</button>
+            <button class="tab-btn" onclick="switchTab('schema', this)">2. Column &amp; Schema Drift Lab</button>
+            <button class="tab-btn" onclick="switchTab('late', this)">3. Late-Arriving Data Lab</button>
+          </div>
+
+          <!-- TAB 1: ROWS -->
+          <div id="tab-rows" class="tab-panel active">
+            <h3>Row Counts per Run / Tick</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label>sale_order Inserts</label>
+                <input type="number" id="f_so_ins" value="3" min="0" max="5000" />
+              </div>
+              <div class="field">
+                <label>sale_order Updates</label>
+                <input type="number" id="f_so_upd" value="2" min="0" max="500" />
+              </div>
+              <div class="field">
+                <label>Lines / Order (min)</label>
+                <input type="number" id="f_min_lines" value="1" min="1" max="20" />
+              </div>
+              <div class="field">
+                <label>Lines / Order (max)</label>
+                <input type="number" id="f_max_lines" value="3" min="1" max="20" />
+              </div>
+              <div class="field">
+                <label>Advance Ratio (draft → sent / sent → sale, updates only)</label>
+                <input type="number" id="f_confirm" value="0.4" min="0" max="1" step="0.1" />
+              </div>
+              <div class="field">
+                <label>Cancel Ratio (draft / sent / sale, updates only)</label>
+                <input type="number" id="f_cancel" value="0" min="0" max="1" step="0.1" />
+              </div>
+              <div class="field">
+                <label>res_partner Inserts</label>
+                <input type="number" id="f_rp_ins" value="1" min="0" max="500" />
+              </div>
+              <div class="field">
+                <label>res_partner Updates</label>
+                <input type="number" id="f_rp_upd" value="1" min="0" max="500" />
+              </div>
+              <div class="field">
+                <label>product_template Inserts</label>
+                <input type="number" id="f_pt_ins" value="0" min="0" max="500" />
+              </div>
+              <div class="field">
+                <label>product_template Updates</label>
+                <input type="number" id="f_pt_upd" value="1" min="0" max="500" />
+              </div>
+              <div class="field">
+                <label>product_product Updates</label>
+                <input type="number" id="f_pp_upd" value="1" min="0" max="500" />
+              </div>
+              <div class="field">
+                <label>public.test Inserts</label>
+                <input type="number" id="f_test_ins" value="0" min="0" max="500" />
+              </div>
+              <div class="field">
+                <label>public.test Updates</label>
+                <input type="number" id="f_test_upd" value="0" min="0" max="500" />
+              </div>
+            </div>
+
+            <h3>Data Quality &amp; Timestamp Modifiers</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label>Backdate write_date (minutes)</label>
+                <input type="number" id="f_late_min" value="0" min="0" max="10080" />
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="f_dirty" />
+              <span><strong>Inject dirty strings</strong> (leading/trailing spaces &amp; <code>___</code>) to showcase
+                Silver regex normalization</span>
+            </label>
+
+            <div class="divider"></div>
+            <h3>Manual Single Run</h3>
+            <div class="btn-row">
+              <button class="btn-primary" id="btn-run-once" onclick="runSingleBatch()">Run Single Batch Now</button>
+              <span class="hint" id="last-run-hint"></span>
+            </div>
+
+            <div class="divider"></div>
+            <h3>Periodic Continuous Stream</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label>Interval (seconds)</label>
+                <input type="number" id="f_interval" value="15" min="2" max="3600" />
+              </div>
+              <div class="field">
+                <label>Max Ticks (blank = ∞)</label>
+                <input type="number" id="f_max_ticks" placeholder="Unlimited" min="1" max="100000" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn-green" id="btn-p-start" onclick="startPeriodic()">Start Stream</button>
+              <button class="btn-amber" id="btn-p-pause" onclick="pausePeriodic()" disabled>Pause</button>
+              <button class="btn-primary" id="btn-p-resume" onclick="resumePeriodic()" disabled>Resume</button>
+              <button class="btn-red" id="btn-p-stop" onclick="stopPeriodic()" disabled>Stop</button>
+              <span class="hint" id="periodic-meta"></span>
+            </div>
+          </div>
+
+          <!-- TAB 2: SCHEMA LAB -->
+          <div id="tab-schema" class="tab-panel">
+            <div class="form-grid" style="margin-bottom:10px;">
+              <div class="field">
+                <label>Target Table</label>
+                <select id="sc_table" onchange="loadTableSchema()">
+                  <option value="sale_order">sale_order</option>
+                  <option value="sale_order_line">sale_order_line</option>
+                  <option value="res_partner">res_partner</option>
+                  <option value="product_template">product_template</option>
+                  <option value="product_product">product_product</option>
+                  <option value="test">test (sandbox)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Bronze Contract Policy</label>
+                <div id="sc_policy" class="hint" style="padding-top:7px;">Loading...</div>
+              </div>
+            </div>
+
+            <h3>Add Column (Showcases Bronze <code>columns: "evolve"</code>)</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label>New Column Name</label>
+                <input type="text" id="sc_add_name" value="sim_loyalty_tier" />
+              </div>
+              <div class="field">
+                <label>SQL Type</label>
+                <select id="sc_add_type">
+                  <option>VARCHAR(64)</option>
+                  <option>VARCHAR(255)</option>
+                  <option>TEXT</option>
+                  <option>INTEGER</option>
+                  <option>BIGINT</option>
+                  <option>NUMERIC(10,2)</option>
+                  <option>DOUBLE PRECISION</option>
+                  <option>BOOLEAN</option>
+                  <option>TIMESTAMP</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Populate Recent Rows</label>
+                <input type="number" id="sc_add_pop" value="10" min="0" max="5000" />
+              </div>
+              <div class="field">
+                <label>Sample Value (optional)</label>
+                <input type="text" id="sc_add_val" placeholder="auto" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn-primary" onclick="addColumn()">Add Column &amp; Populate</button>
+            </div>
+
+            <div class="divider"></div>
+            <h3>Alter / Drop Column (Showcases Bronze <code>freeze</code> → Quarantine + Discord CRITICAL)</h3>
+            <div class="form-grid">
+              <div class="field">
+                <label>Existing Column</label>
+                <select id="sc_mut_col"></select>
+              </div>
+              <div class="field">
+                <label>New Type (for Alter)</label>
+                <select id="sc_mut_type">
+                  <option>TEXT</option>
+                  <option>INTEGER</option>
+                  <option>VARCHAR(64)</option>
+                  <option>NUMERIC(10,2)</option>
+                  <option>BOOLEAN</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Touch Recent Rows</label>
+                <input type="number" id="sc_mut_touch" value="5" min="0" max="5000" />
+              </div>
+            </div>
+            <label class="checkbox-row">
+              <input type="checkbox" id="sc_force_core" />
+              <span>Allow altering/dropping <strong>core Odoo columns</strong> (warning: can break Odoo UI until
+                reverted; safe by default on <code>sim_*</code> &amp; <code>test</code>)</span>
+            </label>
+            <div class="btn-row">
+              <button class="btn-amber" onclick="alterColumn()">Alter Column Type</button>
+              <button class="btn-red" onclick="dropColumn()">Drop Column</button>
+            </div>
+
+            <div class="divider"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="margin:0;">Active Schema Mutations (Tracked in Postgres Ledger)</h3>
+              <button class="btn-green btn-sm" onclick="revertAllMutations()">Revert All</button>
+            </div>
+            <div style="margin-top:8px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Table.Column</th>
+                    <th>Action</th>
+                    <th>Change</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="mutations-tbody">
+                  <tr>
+                    <td colspan="5" class="hint">No active mutations.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <h3>Live PostgreSQL Columns</h3>
+            <div class="scroll-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Column</th>
+                    <th>Postgres Type</th>
+                    <th>Flags</th>
+                  </tr>
+                </thead>
+                <tbody id="schema-cols-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB 3: LATE ARRIVAL -->
+          <div id="tab-late" class="tab-panel">
+            <p class="hint" style="margin-bottom:12px;">
+              Shift <code>write_date</code> backward (UTC) on existing rows to demonstrate per-table Bronze lookback
+              windows and Silver <code>MERGE</code> deduplication.
+            </p>
+            <div class="form-grid">
+              <div class="field">
+                <label>Target Table</label>
+                <select id="la_table">
+                  <option value="sale_order">sale_order (lookback: 1h)</option>
+                  <option value="sale_order_line">sale_order_line (lookback: 1h)</option>
+                  <option value="res_partner">res_partner (lookback: 2h)</option>
+                  <option value="product_product">product_product (lookback: 4h)</option>
+                  <option value="product_template">product_template (lookback: 0h)</option>
+                  <option value="test">test (lookback: 1h)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Backdate Offset (minutes)</label>
+                <input type="number" id="la_offset" value="90" min="1" max="10080" />
+              </div>
+              <div class="field">
+                <label>Recent Rows to Shift</label>
+                <input type="number" id="la_count" value="5" min="1" max="500" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn-primary" onclick="shiftLateArrival()">Backdate write_date Now</button>
+              <button class="btn-ghost btn-sm" onclick="document.getElementById('la_offset').value=45">-45m</button>
+              <button class="btn-ghost btn-sm" onclick="document.getElementById('la_offset').value=90">-90m</button>
+              <button class="btn-ghost btn-sm" onclick="document.getElementById('la_offset').value=180">-3h</button>
+              <button class="btn-ghost btn-sm" onclick="document.getElementById('la_offset').value=300">-5h</button>
+            </div>
+            <div id="la_result" class="hint" style="margin-top:12px;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Counters, Live Table Stats, Event Log -->
+      <div>
+        <div class="card">
+          <h2>Session Metrics</h2>
+          <div class="kpi-grid">
+            <div class="kpi">
+              <div class="kpi-val" id="k_runs">0</div>
+              <div class="kpi-lbl">Runs</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-val" id="k_ins">0</div>
+              <div class="kpi-lbl">Inserted</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-val" id="k_upd">0</div>
+              <div class="kpi-lbl">Updated</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-val" id="k_bd">0</div>
+              <div class="kpi-lbl">Backdated</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-val" id="k_mut">0</div>
+              <div class="kpi-lbl">Active DDL</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-val" id="k_err">0</div>
+              <div class="kpi-lbl">Errors</div>
+            </div>
+          </div>
+
+          <h2 style="margin-top:14px;">Live Source Tables (PostgreSQL)</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Table</th>
+                <th>Rows</th>
+                <th>Mod 1h</th>
+                <th>Lookback</th>
+              </tr>
+            </thead>
+            <tbody id="tables-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <h2 style="margin:0;">Live Activity Log</h2>
+            <button class="btn-ghost btn-sm" onclick="clearLogs()">Clear</button>
+          </div>
+          <div class="log-box" id="log-box"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Odoo Credentials Modal -->
+  <div class="modal-backdrop" id="creds-modal">
+    <div class="modal">
+      <h2 style="margin-top:0;">Odoo XML-RPC Connection</h2>
+      <div class="field" style="margin-bottom:8px;">
+        <label>Odoo URL (inside Docker: http://web:8069)</label>
+        <input type="text" id="c_url" />
+      </div>
+      <div class="field" style="margin-bottom:8px;">
+        <label>Database</label>
+        <input type="text" id="c_db" />
+      </div>
+      <div class="field" style="margin-bottom:8px;">
+        <label>Odoo Login (e.g. demo or admin email)</label>
+        <input type="text" id="c_user" />
+      </div>
+      <div class="field" style="margin-bottom:12px;">
+        <label>Password</label>
+        <input type="password" id="c_pass" placeholder="Enter password" />
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn-ghost" onclick="closeCredsModal()">Cancel</button>
+        <button class="btn-primary" onclick="saveCreds()">Save &amp; Test</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    let lastStatus = null;
+
+    function showToast(msg, isErr = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.borderColor = isErr ? "var(--red)" : "var(--accent)";
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, 4200);
+    }
+
+    async function api(path, opts = {}) {
+      const res = await fetch(path, {
+        headers: { "Content-Type": "application/json" },
+        ...opts,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.detail || `HTTP ${res.status}`);
+      }
+      return data;
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("tab-" + name).classList.add("active");
+      btn.classList.add("active");
+      if (name === "schema") loadTableSchema();
+    }
+
+    function collectBatchConfig() {
+      return {
+        sale_order_inserts: +document.getElementById("f_so_ins").value || 0,
+        sale_order_updates: +document.getElementById("f_so_upd").value || 0,
+        min_order_lines: +document.getElementById("f_min_lines").value || 1,
+        max_order_lines: +document.getElementById("f_max_lines").value || 3,
+        confirm_order_ratio: parseFloat(document.getElementById("f_confirm").value) || 0,
+        cancel_order_ratio: parseFloat(document.getElementById("f_cancel").value) || 0,
+        res_partner_inserts: +document.getElementById("f_rp_ins").value || 0,
+        res_partner_updates: +document.getElementById("f_rp_upd").value || 0,
+        product_template_inserts: +document.getElementById("f_pt_ins").value || 0,
+        product_template_updates: +document.getElementById("f_pt_upd").value || 0,
+        product_product_updates: +document.getElementById("f_pp_upd").value || 0,
+        test_inserts: +document.getElementById("f_test_ins").value || 0,
+        test_updates: +document.getElementById("f_test_upd").value || 0,
+        dirty_data: document.getElementById("f_dirty").checked,
+        late_arrival_minutes: +document.getElementById("f_late_min").value || 0,
+      };
+    }
+
+    async function runSingleBatch() {
+      const btn = document.getElementById("btn-run-once");
+      btn.disabled = true;
+      btn.textContent = "Running...";
+      try {
+        const res = await api("/api/runs/single", {
+          method: "POST",
+          body: JSON.stringify(collectBatchConfig()),
+        });
+        showToast(`Batch #${res.run_id}: +${res.inserted_total} inserted, ~${res.updated_total} updated (${res.duration_seconds}s)`);
+        await refreshAll();
+      } catch (e) {
+        showToast("Run failed: " + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Run Single Batch Now";
+      }
+    }
+
+    async function startPeriodic() {
+      const maxVal = document.getElementById("f_max_ticks").value.trim();
+      const payload = {
+        interval_seconds: parseFloat(document.getElementById("f_interval").value) || 15,
+        max_ticks: maxVal ? parseInt(maxVal, 10) : null,
+        batch: collectBatchConfig(),
+      };
+      try {
+        await api("/api/periodic/start", { method: "POST", body: JSON.stringify(payload) });
+        showToast(`Periodic stream started every ${payload.interval_seconds}s`);
+        await refreshAll();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function pausePeriodic() {
+      try { await api("/api/periodic/pause", { method: "POST" }); showToast("Stream paused"); await refreshAll(); }
+      catch (e) { showToast(e.message, true); }
+    }
+
+    async function resumePeriodic() {
+      try { await api("/api/periodic/resume", { method: "POST" }); showToast("Stream resumed"); await refreshAll(); }
+      catch (e) { showToast(e.message, true); }
+    }
+
+    async function stopPeriodic() {
+      try { await api("/api/periodic/stop", { method: "POST" }); showToast("Stream stopped"); await refreshAll(); }
+      catch (e) { showToast(e.message, true); }
+    }
+
+    async function loadPresets() {
+      const presets = await api("/api/presets");
+      const grid = document.getElementById("presets-grid");
+      grid.innerHTML = presets.map(p => {
+        const cls = p.badge === "Quarantine" ? "danger" : p.badge === "Bronze Evolve" ? "warn" : p.badge === "Periodic" ? "ok" : p.badge === "Lookback" ? "purple" : "";
+        return `
+          <div class="preset-card">
+            <div>
+              <div class="preset-head">
+                <span class="preset-name">${p.name}</span>
+                <span class="badge ${cls}">${p.badge}</span>
+              </div>
+              <p class="preset-desc" style="margin-top:6px;">${p.description}</p>
+            </div>
+            <button class="btn-ghost btn-sm" onclick="runPreset('${p.id}', this)">Launch</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function runPreset(id, btn) {
+      btn.disabled = true;
+      btn.textContent = "Running...";
+      try {
+        await api(`/api/presets/${id}`, { method: "POST" });
+        showToast(`Preset '${id}' executed`);
+        await refreshAll();
+        loadTableSchema();
+      } catch (e) {
+        showToast(`Preset failed: ${e.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Launch";
+      }
+    }
+
+    async function loadTableSchema() {
+      const table = document.getElementById("sc_table").value;
+      try {
+        const data = await api(`/api/schema/${table}`);
+        const c = data.contract;
+        document.getElementById("sc_policy").innerHTML = c
+          ? `columns=<code>${c.columns}</code>, data_type=<code>${c.data_type}</code>, missing=<code>${c.missing_columns}</code>, quarantine=<code>${c.quarantine}</code>`
+          : "No Bronze contract found";
+
+        const sel = document.getElementById("sc_mut_col");
+        const editable = data.columns.filter(col => !["id", "write_date", "create_date"].includes(col.name));
+        sel.innerHTML = editable.map(col =>
+          `<option value="${col.name}">${col.name} (${col.pg_type})${col.is_simulator_col ? " [sim]" : ""}${col.is_pinned ? " [pinned]" : ""}</option>`
+        ).join("");
+
+        document.getElementById("schema-cols-tbody").innerHTML = data.columns.map(col => {
+          const flags = [];
+          if (col.is_simulator_col) flags.push('<span class="badge warn">sim_*</span>');
+          if (col.is_pinned) flags.push(`<span class="badge">pinned: ${col.pinned_spark_type}</span>`);
+          return `<tr><td class="mono">${col.name}</td><td class="mono">${col.pg_type}</td><td>${flags.join(" ")}</td></tr>`;
+        }).join("");
+      } catch (e) {
+        showToast("Schema load error: " + e.message, true);
+      }
+    }
+
+    async function addColumn() {
+      const payload = {
+        table: document.getElementById("sc_table").value,
+        column_name: document.getElementById("sc_add_name").value.trim(),
+        sql_type: document.getElementById("sc_add_type").value,
+        populate_rows: +document.getElementById("sc_add_pop").value || 0,
+        sample_value: document.getElementById("sc_add_val").value.trim() || null,
+      };
+      try {
+        const res = await api("/api/schema/add-column", { method: "POST", body: JSON.stringify(payload) });
+        showToast(`Added ${res.table}.${res.column} (${res.pg_type}), populated ${res.populated_rows} rows`);
+        await refreshAll();
+        await loadTableSchema();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function alterColumn() {
+      const payload = {
+        table: document.getElementById("sc_table").value,
+        column_name: document.getElementById("sc_mut_col").value,
+        new_sql_type: document.getElementById("sc_mut_type").value,
+        force_core_column: document.getElementById("sc_force_core").checked,
+        touch_rows: +document.getElementById("sc_mut_touch").value || 0,
+      };
+      try {
+        const res = await api("/api/schema/alter-type", { method: "POST", body: JSON.stringify(payload) });
+        showToast(`Altered ${res.table}.${res.column}: ${res.previous_type} -> ${res.new_type}`);
+        await refreshAll();
+        await loadTableSchema();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function dropColumn() {
+      const payload = {
+        table: document.getElementById("sc_table").value,
+        column_name: document.getElementById("sc_mut_col").value,
+        force_core_column: document.getElementById("sc_force_core").checked,
+        touch_rows: +document.getElementById("sc_mut_touch").value || 0,
+      };
+      try {
+        const res = await api("/api/schema/drop-column", { method: "POST", body: JSON.stringify(payload) });
+        showToast(`Dropped ${res.table}.${res.column}`);
+        await refreshAll();
+        await loadTableSchema();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function revertMutation(id) {
+      try {
+        const res = await api(`/api/schema/revert/${id}`, { method: "POST" });
+        showToast(`Reverted #${id} (${res.table}.${res.column})`);
+        await refreshAll();
+        await loadTableSchema();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function revertAllMutations() {
+      try {
+        const res = await api("/api/schema/revert-all", { method: "POST" });
+        showToast(`Reverted ${res.reverted_count} mutation(s)`);
+        await refreshAll();
+        await loadTableSchema();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function shiftLateArrival() {
+      const payload = {
+        table: document.getElementById("la_table").value,
+        offset_minutes: +document.getElementById("la_offset").value || 90,
+        count: +document.getElementById("la_count").value || 5,
+      };
+      try {
+        const res = await api("/api/late-arrival/shift", { method: "POST", body: JSON.stringify(payload) });
+        const verdict = res.expected_in_current_hour_window
+          ? `<span class="badge ok">Inside ${res.table_lookback_hours}h lookback window</span>`
+          : `<span class="badge warn">Outside ${res.table_lookback_hours}h lookback window</span>`;
+        document.getElementById("la_result").innerHTML =
+          `Shifted <strong>${res.updated_count}</strong> rows in <code>${res.table}</code> to <code>${res.new_write_date_utc}</code> ${verdict}`;
+        showToast(`Backdated ${res.updated_count} rows in ${res.table}`);
+        await refreshAll();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    function openCredsModal() {
+      const o = lastStatus?.connections?.odoo || {};
+      document.getElementById("c_url").value = o.url || "http://web:8069";
+      document.getElementById("c_db").value = o.database || "odoo_db";
+      document.getElementById("c_user").value = o.user || "demo";
+      document.getElementById("c_pass").value = "";
+      document.getElementById("creds-modal").style.display = "flex";
+    }
+    function closeCredsModal() { document.getElementById("creds-modal").style.display = "none"; }
+
+    async function saveCreds() {
+      const payload = {
+        url: document.getElementById("c_url").value.trim(),
+        db: document.getElementById("c_db").value.trim(),
+        user: document.getElementById("c_user").value.trim(),
+        password: document.getElementById("c_pass").value,
+      };
+      try {
+        const res = await api("/api/connection/odoo", { method: "POST", body: JSON.stringify(payload) });
+        closeCredsModal();
+        showToast(res.ok ? `Connected to Odoo as ${res.user} (UID ${res.uid})` : `Odoo error: ${res.error}`, !res.ok);
+        await refreshAll();
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    async function clearLogs() {
+      await api("/api/logs/clear", { method: "POST" });
+      await refreshLogs();
+    }
+
+    async function refreshLogs() {
+      const logs = await api("/api/logs?limit=80");
+      const box = document.getElementById("log-box");
+      box.innerHTML = logs.length
+        ? logs.map(l => `
+            <div class="log-line">
+              <span class="log-ts">${l.ts.slice(11, 19)}</span>
+              <span class="log-lvl ${l.level}">${l.level}</span>
+              <span>${l.message}</span>
+            </div>
+          `).join("")
+        : '<div class="hint" style="padding:8px;">No events yet.</div>';
+    }
+
+    async function refreshAll() {
+      try {
+        const s = await api("/api/status");
+        lastStatus = s;
+
+        // Connections
+        const pg = s.connections.postgres;
+        document.getElementById("pg-dot").className = "dot " + (pg.ok ? "ok" : "err");
+        document.getElementById("pg-text").textContent = pg.ok ? `Postgres: ${pg.database}` : "Postgres: ERROR";
+
+        const od = s.connections.odoo;
+        document.getElementById("odoo-dot").className = "dot " + (od.ok ? "ok" : "err");
+        document.getElementById("odoo-text").textContent = od.ok ? `Odoo: ${od.user}@${od.database}` : "Odoo: Auth Error (click)";
+
+        // Stream state
+        const ps = s.periodic;
+        const sdot = document.getElementById("stream-dot");
+        sdot.className = "dot " + (ps.state === "running" ? "ok" : ps.state === "paused" ? "warn" : "");
+        document.getElementById("stream-text").textContent = `Stream: ${ps.state} (${ps.ticks_completed} ticks)`;
+        document.getElementById("btn-p-pause").disabled = ps.state !== "running";
+        document.getElementById("btn-p-resume").disabled = ps.state !== "paused";
+        document.getElementById("btn-p-stop").disabled = ps.state === "idle";
+        document.getElementById("periodic-meta").textContent =
+          ps.state === "running" && ps.next_tick_at ? `Next tick: ${ps.next_tick_at.slice(11, 19)}Z` : "";
+
+        // KPIs
+        document.getElementById("k_runs").textContent = s.counters.runs_completed;
+        document.getElementById("k_ins").textContent = s.counters.rows_inserted;
+        document.getElementById("k_upd").textContent = s.counters.rows_updated;
+        document.getElementById("k_bd").textContent = s.counters.rows_backdated;
+        document.getElementById("k_mut").textContent = s.active_mutations.length;
+        document.getElementById("k_err").textContent = s.counters.errors;
+
+        if (s.last_run) {
+          document.getElementById("last-run-hint").textContent =
+            `Last: #${s.last_run.run_id} (+${s.last_run.inserted_total} / ~${s.last_run.updated_total} in ${s.last_run.duration_seconds}s)`;
+        }
+
+        // Tables
+        document.getElementById("tables-tbody").innerHTML = s.tables.map(t => `
+          <tr>
+            <td class="mono">${t.table}</td>
+            <td><strong>${t.row_count}</strong></td>
+            <td>${t.modified_last_1h > 0 ? `<span class="badge ok">+${t.modified_last_1h}</span>` : "0"}</td>
+            <td>${t.lookback_hours}h</td>
+          </tr>
+        `).join("");
+
+        // Active mutations
+        const mutBody = document.getElementById("mutations-tbody");
+        mutBody.innerHTML = s.active_mutations.length
+          ? s.active_mutations.map(m => `
+              <tr>
+                <td>#${m.id}</td>
+                <td class="mono">${m.table_name}.${m.column_name}</td>
+                <td><span class="badge warn">${m.action}</span></td>
+                <td class="mono">${m.previous_type || "—"} → ${m.new_type || "(dropped)"}</td>
+                <td><button class="btn-green btn-sm" onclick="revertMutation(${m.id})">Revert</button></td>
+              </tr>
+            `).join("")
+          : '<tr><td colspan="5" class="hint">No active mutations.</td></tr>';
+
+        await refreshLogs();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    loadPresets();
+    loadTableSchema();
+    refreshAll();
+    setInterval(refreshAll, 3000);
+  </script>
+</body>
+
+</html>

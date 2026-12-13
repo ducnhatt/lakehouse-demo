@@ -1,0 +1,22 @@
+{
+  "table": "res_partner",
+  "columns": "evolve",
+  "data_type": "freeze",
+  "missing_columns": "freeze",
+  "quarantine": true,
+  "pinned_columns": {
+    "id": "int",
+    "name": "string",
+    "complete_name": "string",
+    "parent_id": "int",
+    "commercial_partner_id": "int",
+    "company_id": "int",
+    "country_id": "int",
+    "is_company": "boolean",
+    "active": "boolean",
+    "customer_rank": "int",
+    "supplier_rank": "int",
+    "create_date": "timestamp_ntz",
+    "write_date": "timestamp_ntz"
+  }
+}

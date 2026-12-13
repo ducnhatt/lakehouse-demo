@@ -1,0 +1,84 @@
+services:
+  web:
+    image: odoo:19
+    # Chạy Odoo multi-process (prefork) để xử lý nhiều request XML-RPC song song.
+    command: ["--workers=4", "--max-cron-threads=1", "--limit-time-real=600", "--limit-time-cpu=300", "--db_maxconn=32"]
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: db
+      USER: ${ODOO_JDBC_USER:-odoo}
+      PASSWORD: ${ODOO_JDBC_PASSWORD:-odoo}
+    volumes:
+      - odoo-web-data:/var/lib/odoo
+    networks:
+      - odoo-datalake-v2
+    restart: unless-stopped
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "5433:5432"
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data/pgdata
+    networks:
+      - odoo-datalake-v2
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  simulator:
+    image: lakehouse-odoo-simulator:latest
+    build:
+      context: ./simulator
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      web:
+        condition: service_started
+    ports:
+      - "127.0.0.1:8090:8090"
+    environment:
+      ODOO_URL: http://web:8069
+      SIM_PARALLELISM: "4"
+      ODOO_DATABASE: ${ODOO_DATABASE:-odoo_db}
+      ODOO_WEB_USER: ${ODOO_WEB_USER:-demo}
+      ODOO_WEB_PASSWORD: ${ODOO_WEB_PASSWORD:-demo}
+      PG_HOST: db
+      PG_PORT: "5432"
+      PG_DATABASE: ${ODOO_DATABASE:-odoo_db}
+      ODOO_JDBC_USER: ${ODOO_JDBC_USER:-odoo}
+      ODOO_JDBC_PASSWORD: ${ODOO_JDBC_PASSWORD:-odoo}
+      BRONZE_CONTRACTS_DIR: /opt/lakehouse/contracts/bronze
+    volumes:
+      - ./spark/jobs/contracts/bronze:/opt/lakehouse/contracts/bronze:ro
+    networks:
+      - odoo-datalake-v2
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/api/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  odoo-db-data:
+  odoo-web-data:
+
+networks:
+  odoo-datalake-v2:
+    external: true

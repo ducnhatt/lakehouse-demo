@@ -1,0 +1,12 @@
+{
+  "table": "test",
+  "columns": "evolve",
+  "data_type": "freeze",
+  "missing_columns": "freeze",
+  "quarantine": true,
+  "pinned_columns": {
+    "id": "int",
+    "name": "string",
+    "write_date": "timestamp_ntz"
+  }
+}

@@ -1,0 +1,482 @@
+{
+  "services": {
+    "tag_service": {
+      "name": "lakehouse_tag",
+      "displayName": "Lakehouse Tags",
+      "description": "Tag-based masking and classification policies for the lakehouse.",
+      "service_admins": ["platform_admin"]
+    },
+    "trino_service": {
+      "name": "lakehouse_trino",
+      "displayName": "Lakehouse Trino",
+      "description": "Governed Trino query engine for Iceberg Bronze, Silver, and Gold zones.",
+      "superusers": ["platform_admin"],
+      "service_admins": ["platform_admin"],
+      "jdbc_driver": "io.trino.jdbc.TrinoDriver",
+      "jdbc_username": "platform_admin",
+      "jdbc_url_base": "jdbc:trino://trino:8443?SSL=true",
+      "audit_filters": "[{'accessResult':'DENIED','isAudited':true},{'isAudited':false,'resources':{'queryid':{'values':['*']}},'accessTypes':['execute']},{'isAudited':false,'resources':{'trinouser':{'values':['{USER}']}},'accessTypes':['impersonate']}]"
+    }
+  },
+  "users": [
+    {
+      "name": "platform_admin",
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "description": "Trino superuser and data engineer"
+    },
+    {
+      "name": "airflow",
+      "firstName": "Airflow",
+      "lastName": "Service",
+      "description": "Airflow scheduler service account for observability metrics"
+    },
+    {
+      "name": "analyst",
+      "firstName": "Data",
+      "lastName": "Analyst",
+      "description": "Data analyst with PII masking and confirmed-order row filter"
+    },
+    {
+      "name": "bi_lead",
+      "firstName": "BI",
+      "lastName": "Lead",
+      "description": "BI lead and Gold Security Zone admin"
+    },
+    {
+      "name": "trino_policy_reader",
+      "firstName": "Trino",
+      "lastName": "PolicyReader",
+      "description": "Dedicated Ranger plugin account for downloading policies and tags",
+      "password_env": "RANGER_POLICY_PASSWORD"
+    }
+  ],
+  "function_roles": [
+    {
+      "name": "fn_trino_access",
+      "description": "Allows Trino query execution, self-impersonation, and Iceberg catalog metadata browsing"
+    },
+    {
+      "name": "fn_batch_metrics_read",
+      "description": "Read access to iceberg.observability.pipeline_batch_metrics"
+    },
+    {
+      "name": "fn_batch_metrics_write",
+      "description": "Write access to iceberg.observability.pipeline_batch_metrics"
+    },
+    {
+      "name": "fn_bronze_read",
+      "description": "Read access to iceberg.bronze tables"
+    },
+    {
+      "name": "fn_bronze_write",
+      "description": "Write access to iceberg.bronze tables"
+    },
+    {
+      "name": "fn_bronze_quarantine_read",
+      "description": "Read access to iceberg.quarantine dead-letter tables"
+    },
+    {
+      "name": "fn_bronze_quarantine_write",
+      "description": "Write access to iceberg.quarantine dead-letter tables"
+    },
+    {
+      "name": "fn_silver_read",
+      "description": "Read access to iceberg.silver tables"
+    },
+    {
+      "name": "fn_silver_write",
+      "description": "Write access to iceberg.silver tables"
+    },
+    {
+      "name": "fn_gold_read",
+      "description": "Read access to iceberg.gold marts and facts"
+    },
+    {
+      "name": "fn_gold_write",
+      "description": "Write access to iceberg.gold marts and facts"
+    },
+    {
+      "name": "fn_pii_masked",
+      "description": "Subject to tag-based PII masking (PII_Hash and PII_ShowLast4)"
+    },
+    {
+      "name": "fn_fact_sale_order_confirmed_only",
+      "description": "Row-level filter restricting sales order rows to state = 'sale'"
+    }
+  ],
+  "job_roles": [
+    {
+      "name": "job_airflow",
+      "description": "Service role for Airflow observability queries",
+      "users": ["airflow"],
+      "functions": [
+        "fn_trino_access",
+        "fn_batch_metrics_read"
+      ]
+    },
+    {
+      "name": "job_data_engineer",
+      "description": "Data engineer with full Bronze/Silver/Gold/Observability/Quarantine access",
+      "users": ["platform_admin"],
+      "functions": [
+        "fn_trino_access",
+        "fn_batch_metrics_read",
+        "fn_batch_metrics_write",
+        "fn_bronze_read",
+        "fn_bronze_write",
+        "fn_bronze_quarantine_read",
+        "fn_bronze_quarantine_write",
+        "fn_silver_read",
+        "fn_silver_write",
+        "fn_gold_read",
+        "fn_gold_write"
+      ]
+    },
+    {
+      "name": "job_data_analyst",
+      "description": "Data analyst with Silver/Gold read, PII masking, and confirmed-order row filter",
+      "users": ["analyst"],
+      "functions": [
+        "fn_trino_access",
+        "fn_batch_metrics_read",
+        "fn_silver_read",
+        "fn_gold_read",
+        "fn_pii_masked",
+        "fn_fact_sale_order_confirmed_only"
+      ]
+    },
+    {
+      "name": "job_bi_lead",
+      "description": "BI lead with unmasked Silver/Gold read and Gold Security Zone administration",
+      "users": ["bi_lead"],
+      "functions": [
+        "fn_trino_access",
+        "fn_batch_metrics_read",
+        "fn_silver_read",
+        "fn_gold_read"
+      ]
+    }
+  ],
+  "security_zones": [
+    {
+      "name": "Bronze",
+      "description": "Raw ingestion (iceberg.bronze) and schema-contract dead-letter (iceberg.quarantine)",
+      "adminRoles": ["job_data_engineer"],
+      "auditRoles": ["job_data_engineer"],
+      "adminUsers": ["admin"],
+      "auditUsers": ["admin"],
+      "trino_schemas": ["bronze", "quarantine"]
+    },
+    {
+      "name": "Silver",
+      "description": "Cleansed and deduplicated Iceberg Silver layer (iceberg.silver)",
+      "adminRoles": ["job_data_engineer"],
+      "auditRoles": ["job_data_engineer"],
+      "adminUsers": ["admin"],
+      "auditUsers": ["admin"],
+      "trino_schemas": ["silver"]
+    },
+    {
+      "name": "Gold",
+      "description": "Curated business facts, dimensions, and marts (iceberg.gold)",
+      "adminRoles": ["job_bi_lead"],
+      "auditRoles": ["job_bi_lead"],
+      "adminUsers": ["admin"],
+      "auditUsers": ["admin"],
+      "trino_schemas": ["gold"]
+    }
+  ],
+  "trino_policies": [
+    {
+      "name": "fn_trino_access_queryid",
+      "description": "Allow query execution for all authorized Trino roles",
+      "zoneName": "",
+      "policyType": 0,
+      "resources": {
+        "queryid": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_trino_access"],
+          "accesses": ["execute"]
+        }
+      ]
+    },
+    {
+      "name": "fn_trino_access_impersonate_self",
+      "description": "Allow each user in fn_trino_access to act only as themselves ({USER})",
+      "zoneName": "",
+      "policyType": 0,
+      "resources": {
+        "trinouser": ["{USER}"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_trino_access"],
+          "accesses": ["impersonate"]
+        }
+      ]
+    },
+    {
+      "name": "fn_trino_access_iceberg_metadata",
+      "description": "Allow browsing iceberg catalog and information_schema metadata",
+      "zoneName": "",
+      "policyType": 0,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["information_schema"],
+        "table": ["*"],
+        "column": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_trino_access"],
+          "accesses": ["select", "show"]
+        }
+      ]
+    },
+    {
+      "name": "fn_trino_access_system_jdbc_metadata",
+      "description": "Allow JDBC clients (DBeaver, etc.) to connect and browse system.jdbc, system.metadata, and system.information_schema",
+      "zoneName": "",
+      "policyType": 0,
+      "resources": {
+        "catalog": ["system"],
+        "schema": ["jdbc", "metadata", "information_schema"],
+        "table": ["*"],
+        "column": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_trino_access"],
+          "accesses": ["select", "show"]
+        }
+      ]
+    },
+    {
+      "name": "observability_batch_metrics_access",
+      "description": "Read/write access to iceberg.observability.pipeline_batch_metrics via function roles",
+      "zoneName": "",
+      "policyType": 0,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["observability"],
+        "table": ["pipeline_batch_metrics"],
+        "column": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_batch_metrics_read"],
+          "accesses": ["select", "show"]
+        },
+        {
+          "roles": ["fn_batch_metrics_write"],
+          "accesses": ["insert", "create", "drop", "delete", "alter"]
+        }
+      ]
+    },
+    {
+      "name": "bronze_zone_access",
+      "description": "Read/write access to Bronze tables via function roles",
+      "zoneName": "Bronze",
+      "policyType": 0,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["bronze"],
+        "table": ["*"],
+        "column": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_bronze_read"],
+          "accesses": ["select", "show"]
+        },
+        {
+          "roles": ["fn_bronze_write"],
+          "accesses": ["insert", "create", "drop", "delete", "alter"]
+        }
+      ]
+    },
+    {
+      "name": "bronze_quarantine_access",
+      "description": "Read/write access to Bronze quarantine dead-letter tables via function roles",
+      "zoneName": "Bronze",
+      "policyType": 0,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["quarantine"],
+        "table": ["*"],
+        "column": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_bronze_quarantine_read"],
+          "accesses": ["select", "show"]
+        },
+        {
+          "roles": ["fn_bronze_quarantine_write"],
+          "accesses": ["insert", "create", "drop", "delete", "alter"]
+        }
+      ]
+    },
+    {
+      "name": "silver_zone_access",
+      "description": "Read/write access to Silver tables via function roles",
+      "zoneName": "Silver",
+      "policyType": 0,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["silver"],
+        "table": ["*"],
+        "column": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_silver_read"],
+          "accesses": ["select", "show"]
+        },
+        {
+          "roles": ["fn_silver_write"],
+          "accesses": ["insert", "create", "drop", "delete", "alter"]
+        }
+      ]
+    },
+    {
+      "name": "silver_sale_order_confirmed_only",
+      "description": "Row-level filter: restrict silver.sale_order to confirmed orders (state = 'sale')",
+      "zoneName": "Silver",
+      "policyType": 2,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["silver"],
+        "table": ["sale_order"]
+      },
+      "rowFilterPolicyItems": [
+        {
+          "roles": ["fn_fact_sale_order_confirmed_only"],
+          "accesses": ["select"],
+          "filterExpr": "state = 'sale'"
+        }
+      ]
+    },
+    {
+      "name": "gold_zone_access",
+      "description": "Read/write access to Gold tables via function roles",
+      "zoneName": "Gold",
+      "policyType": 0,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["gold"],
+        "table": ["*"],
+        "column": ["*"]
+      },
+      "policyItems": [
+        {
+          "roles": ["fn_gold_read"],
+          "accesses": ["select", "show"]
+        },
+        {
+          "roles": ["fn_gold_write"],
+          "accesses": ["insert", "create", "drop", "delete", "alter"]
+        }
+      ]
+    },
+    {
+      "name": "gold_fact_sales_confirmed_only",
+      "description": "Row-level filter: restrict gold.fact_sales to confirmed orders (order_state = 'sale')",
+      "zoneName": "Gold",
+      "policyType": 2,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["gold"],
+        "table": ["fact_sales"]
+      },
+      "rowFilterPolicyItems": [
+        {
+          "roles": ["fn_fact_sale_order_confirmed_only"],
+          "accesses": ["select"],
+          "filterExpr": "order_state = 'sale'"
+        }
+      ]
+    },
+    {
+      "name": "gold_fact_product_sales_confirmed_only",
+      "description": "Row-level filter: restrict gold.fact_product_sales to confirmed order lines (line_state = 'sale')",
+      "zoneName": "Gold",
+      "policyType": 2,
+      "resources": {
+        "catalog": ["iceberg"],
+        "schema": ["gold"],
+        "table": ["fact_product_sales"]
+      },
+      "rowFilterPolicyItems": [
+        {
+          "roles": ["fn_fact_sale_order_confirmed_only"],
+          "accesses": ["select"],
+          "filterExpr": "line_state = 'sale'"
+        }
+      ]
+    }
+  ],
+  "tags": {
+    "definitions": [
+      {
+        "name": "PII_Hash",
+        "maskType": "trino:MASK_HASH",
+        "description": "Hash-masked PII columns (e.g. email)"
+      },
+      {
+        "name": "PII_ShowLast4",
+        "maskType": "trino:MASK_SHOW_LAST_4",
+        "description": "Last-4-visible PII columns (e.g. phone)"
+      }
+    ],
+    "mask_roles": ["fn_pii_masked"],
+    "apply_in_zones": ["", "Silver", "Gold"],
+    "tagged_columns": [
+      {
+        "tag": "PII_Hash",
+        "catalog": "iceberg",
+        "schema": "silver",
+        "table": "res_partner",
+        "column": "email"
+      },
+      {
+        "tag": "PII_Hash",
+        "catalog": "iceberg",
+        "schema": "silver",
+        "table": "res_partner",
+        "column": "email_normalized"
+      },
+      {
+        "tag": "PII_ShowLast4",
+        "catalog": "iceberg",
+        "schema": "silver",
+        "table": "res_partner",
+        "column": "phone"
+      },
+      {
+        "tag": "PII_ShowLast4",
+        "catalog": "iceberg",
+        "schema": "silver",
+        "table": "res_partner",
+        "column": "phone_sanitized"
+      },
+      {
+        "tag": "PII_Hash",
+        "catalog": "iceberg",
+        "schema": "gold",
+        "table": "dim_customer",
+        "column": "email"
+      },
+      {
+        "tag": "PII_ShowLast4",
+        "catalog": "iceberg",
+        "schema": "gold",
+        "table": "dim_customer",
+        "column": "phone"
+      }
+    ]
+  }
+}

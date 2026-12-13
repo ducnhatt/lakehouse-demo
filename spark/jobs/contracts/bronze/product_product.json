@@ -1,0 +1,16 @@
+{
+  "table": "product_product",
+  "columns": "evolve",
+  "data_type": "freeze",
+  "missing_columns": "freeze",
+  "quarantine": true,
+  "pinned_columns": {
+    "id": "int",
+    "product_tmpl_id": "int",
+    "default_code": "string",
+    "barcode": "string",
+    "active": "boolean",
+    "create_date": "timestamp_ntz",
+    "write_date": "timestamp_ntz"
+  }
+}

@@ -1,0 +1,46 @@
+# Structural key & foreign-key NOT NULL contracts for Silver models.
+# Domain/range validity and cross-table reconciliation tests live in dbt/tests/silver/.
+
+version: 2
+
+models:
+  - name: sale_order
+    columns:
+      - name: id
+        tests: [not_null]
+      - name: write_date
+        tests: [not_null]
+      - name: partner_id
+        tests: [not_null]
+
+  - name: sale_order_line
+    columns:
+      - name: id
+        tests: [not_null]
+      - name: write_date
+        tests: [not_null]
+      - name: order_id
+        tests: [not_null]
+
+  - name: res_partner
+    columns:
+      - name: id
+        tests: [not_null]
+      - name: write_date
+        tests: [not_null]
+
+  - name: product_product
+    columns:
+      - name: id
+        tests: [not_null]
+      - name: write_date
+        tests: [not_null]
+      - name: product_tmpl_id
+        tests: [not_null]
+
+  - name: product_template
+    columns:
+      - name: id
+        tests: [not_null]
+      - name: write_date
+        tests: [not_null]

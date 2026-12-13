@@ -1,0 +1,21 @@
+lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: spark
+      method: thrift
+      host: "{{ env_var('DBT_SPARK_HOST', '127.0.0.1') }}"
+      port: 10000
+      user: dbt
+      schema: silver
+      threads: 1
+    wap_audit:
+      type: spark
+      method: thrift
+      host: "{{ env_var('DBT_SPARK_HOST', '127.0.0.1') }}"
+      port: 10000
+      user: dbt
+      schema: silver
+      threads: 1
+      server_side_parameters:
+        "set:spark.wap.branch": "{{ env_var('DBT_WAP_BRANCH') }}"

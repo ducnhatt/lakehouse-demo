@@ -1,0 +1,50 @@
+# Local environment and credentials.
+.env
+.env-original
+.env.*
+!.env.example
+simple_auth_manager_passwords.json.generated
+
+# Internal reference documents and their rendered pages.
+/tai_lieu/
+/tmp/
+
+# Local logs, Spark warehouse and database dumps.
+/airflow/logs/
+spark-warehouse/
+*.log
+*.dump
+*.backup
+*.sql.gz
+
+# Python caches and virtual environments.
+__pycache__/
+*.py[cod]
+.venv/
+.vscode/
+
+# Generated dbt artifacts.
+/dbt/target/
+/dbt/logs/
+/dbt/dbt_packages/
+/dbt/.user.yml
+
+/infrastructure/trino/password.db
+/infrastructure/trino/tls/
+
+# Generated LaTeX report artifacts.
+/report/build/
+/report/diagram_src/
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.nav
+*.out
+*.snm
+*.synctex.gz
+*.toc
+*.vrb

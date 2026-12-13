@@ -1,0 +1,188 @@
+x-spark-worker: &spark-worker
+  image: apache/spark:3.5.8-scala2.12-java17-python3-r-ubuntu
+  cpus: 1.0
+  mem_limit: 2g
+  environment:
+    AWS_REGION: us-east-1
+    # SPARK_DAEMON_MEMORY: 512m
+    SPARK_WORKER_OPTS: "-Dspark.shuffle.service.enabled=true"
+    # SPARK_WORKER_OPTS: "-Dspark.worker.cleanup.enabled=true -Dspark.worker.cleanup.interval=1800 -Dspark.worker.cleanup.appDataTtl=604800"
+  depends_on:
+    - spark-master
+  networks:
+    - default
+    - odoo-datalake-v2
+
+services:
+  spark-master:
+    image: apache/spark:3.5.8-scala2.12-java17-python3-r-ubuntu
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - spark-master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "127.0.0.1:8081:8080"
+
+  spark-worker-1:
+    <<: *spark-worker
+    ports:
+      - "127.0.0.1:8083:8081"
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-1
+      - --cores
+      - "1"
+      - --memory
+      - 1g
+      - --work-dir
+      - /tmp/spark-worker
+      - spark://spark-master:7077
+
+  spark-worker-2:
+    <<: *spark-worker
+    ports:
+      - "127.0.0.1:8084:8081"
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-2
+      - --cores
+      - "1"
+      - --memory
+      - 1g
+      - --work-dir
+      - /tmp/spark-worker
+      - spark://spark-master:7077
+
+  spark-events-init:
+    image: apache/spark:3.5.8-scala2.12-java17-python3-r-ubuntu
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "chgrp 0 /tmp/spark-events && chmod 775 /tmp/spark-events"
+    volumes:
+      - spark-events:/tmp/spark-events
+
+  spark-history:
+    image: apache/spark:3.5.8-scala2.12-java17-python3-r-ubuntu
+    group_add:
+      - "0"
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.history.HistoryServer
+    # environment:
+    #   SPARK_HISTORY_OPTS: "-Dspark.history.fs.logDirectory=file:/tmp/spark-events"
+    ports:
+      - "127.0.0.1:18080:18080"
+    volumes:
+      - spark-events:/tmp/spark-events:ro
+    depends_on:
+      spark-events-init:
+        condition: service_completed_successfully
+
+  spark-thrift:
+    build:
+      context: ./infrastructure/spark-thrift
+    image: lakehouse-spark-thrift:3.5.8-iceberg1.10.0
+    ports:
+      - "127.0.0.1:10000:10000"
+    environment:
+      HIVE_SERVER2_THRIFT_BIND_HOST: "0.0.0.0"
+      HIVE_SERVER2_THRIFT_PORT: "10000"
+      SPARK_NO_DAEMONIZE: "true"
+      SPARK_LOG_DIR: /tmp/spark-logs
+
+      ICEBERG_JDBC_USER: ${ICEBERG_JDBC_USER:?Set ICEBERG_JDBC_USER in .env}
+      ICEBERG_JDBC_PASSWORD: ${ICEBERG_JDBC_PASSWORD:?Set ICEBERG_JDBC_PASSWORD in .env}
+      AWS_ACCESS_KEY_ID: ${MINIO_TRANSFORM_ACCESS_KEY:?Set MINIO_TRANSFORM_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_TRANSFORM_SECRET_KEY:?Set MINIO_TRANSFORM_SECRET_KEY in .env}
+      AWS_REGION: us-east-1
+
+    working_dir: /tmp
+
+    command:
+      - python3
+      - /opt/spark/start-thrift.py
+      - --master
+      - spark://spark-master:7077
+      - --deploy-mode
+      - client
+      - --conf
+      - spark.driver.host=spark-thrift
+      - --conf
+      - spark.driver.bindAddress=0.0.0.0
+      - --conf
+      - spark.cores.max=2
+      # Release idle executors so Bronze can use both workers between dbt runs.
+      # Worker external shuffle services preserve shuffle files after removal.
+      - --conf
+      - spark.shuffle.service.enabled=true
+      - --conf
+      - spark.dynamicAllocation.enabled=true
+      - --conf
+      - spark.dynamicAllocation.shuffleTracking.enabled=false
+      - --conf
+      - spark.dynamicAllocation.minExecutors=0
+      - --conf
+      - spark.dynamicAllocation.initialExecutors=0
+      - --conf
+      - spark.dynamicAllocation.maxExecutors=2
+      - --conf
+      - spark.dynamicAllocation.executorIdleTimeout=30s
+      - --conf
+      - spark.dynamicAllocation.cachedExecutorIdleTimeout=60s
+      - --executor-cores
+      - "1"
+      - --executor-memory
+      - 1g
+
+      # Phân phối các JAR có sẵn cho executor
+      - --jars
+      - /opt/spark/jars/iceberg-spark-runtime-3.5_2.12-1.10.0.jar,/opt/spark/jars/iceberg-aws-bundle-1.10.0.jar,/opt/spark/jars/postgresql-42.7.11.jar
+
+      # Iceberg JDBC Catalog
+      - --conf
+      - spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+      - --conf
+      - spark.sql.catalog.iceberg=org.apache.iceberg.spark.SparkCatalog
+      - --conf
+      - spark.sql.defaultCatalog=iceberg
+      - --conf
+      - spark.sql.catalog.iceberg.type=jdbc
+      - --conf
+      - spark.sql.catalog.iceberg.uri=jdbc:postgresql://db:5432/iceberg_catalog
+      - --conf
+      - spark.sql.catalog.iceberg.jdbc.schema-version=V1
+      - --conf
+      - spark.sql.catalog.iceberg.warehouse=s3://lakehouse/warehouse/
+
+      # MinIO qua giao diện S3
+      - --conf
+      - spark.sql.catalog.iceberg.io-impl=org.apache.iceberg.aws.s3.S3FileIO
+      - --conf
+      - spark.sql.catalog.iceberg.s3.endpoint=http://minio:9000
+      - --conf
+      - spark.sql.catalog.iceberg.s3.path-style-access=true
+      # Reap idle Thrift sessions (e.g. from local IDE dbt LSP) so Iceberg JDBC does not exhaust Postgres slots
+      - --hiveconf
+      - hive.server2.session.check.interval=1m
+      - --hiveconf
+      - hive.server2.idle.session.timeout=5m
+
+    depends_on:
+      - spark-master
+
+    networks:
+      - default
+      - odoo-datalake-v2
+
+volumes:
+  spark-events:

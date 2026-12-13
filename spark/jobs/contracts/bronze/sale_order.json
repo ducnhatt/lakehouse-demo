@@ -1,0 +1,21 @@
+{
+  "table": "sale_order",
+  "columns": "evolve",
+  "data_type": "freeze",
+  "missing_columns": "freeze",
+  "quarantine": true,
+  "pinned_columns": {
+    "id": "int",
+    "name": "string",
+    "state": "string",
+    "partner_id": "int",
+    "company_id": "int",
+    "currency_id": "int",
+    "date_order": "timestamp_ntz",
+    "amount_untaxed": "decimal(38,18)",
+    "amount_tax": "decimal(38,18)",
+    "amount_total": "decimal(38,18)",
+    "create_date": "timestamp_ntz",
+    "write_date": "timestamp_ntz"
+  }
+}

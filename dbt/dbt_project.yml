@@ -1,0 +1,31 @@
+name: lakehouse
+version: "1.0.0"
+config-version: 2
+
+profile: lakehouse
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+models:
+  lakehouse:
+    +file_format: iceberg
+    silver:
+      +schema: silver
+      +tblproperties:
+        format-version: "2"
+        write.wap.enabled: "true"
+      +pre-hook:
+        - "{{ prepare_wap_branch() }}"
+      +post-hook:
+        - "{{ bootstrap_wap_branch() }}"
+    gold:
+      +schema: gold
+      +tblproperties:
+        format-version: "2"
+        write.wap.enabled: "true"
+      +pre-hook:
+        - "{{ prepare_wap_branch() }}"
+      +post-hook:
+        - "{{ bootstrap_wap_branch() }}"

@@ -1,0 +1,100 @@
+x-airflow-common: &airflow-common
+  image: apache/airflow:3.3.2-python3.10
+  profiles: ["airflow"]
+  environment: &airflow-environment
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__PARALLELISM: "2"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-api-server:8080/execution/
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:${AIRFLOW_DB_PASSWORD:?Set AIRFLOW_DB_PASSWORD in .env}@db:5432/airflow
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW_JWT_SECRET:?Set AIRFLOW_JWT_SECRET in .env}
+    AIRFLOW__API__SECRET_KEY: ${AIRFLOW_API_SECRET:?Set AIRFLOW_API_SECRET in .env}
+    DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+  volumes:
+    - ./airflow/dags:/opt/airflow/dags:ro
+    - airflow-logs:/opt/airflow/logs
+  networks:
+    - default
+    - odoo-datalake-v2
+
+services:
+  airflow-init:
+    <<: *airflow-common
+    command: ["db", "migrate"]
+
+  airflow-api-server:
+    <<: *airflow-common
+    command: ["api-server"]
+    ports:
+      - "127.0.0.1:8082:8080"
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  airflow-scheduler:
+    <<: *airflow-common
+    image: lakehouse-airflow-spark:3.3.2-spark3.5.8
+    build:
+      context: .
+      dockerfile: infrastructure/airflow/Dockerfile
+    command: ["scheduler"]
+    ports:
+      - "127.0.0.1:4040:4040"
+    environment:
+      <<: *airflow-environment
+      ICEBERG_JDBC_USER: ${ICEBERG_JDBC_USER:?Set ICEBERG_JDBC_USER in .env}
+      ICEBERG_JDBC_PASSWORD: ${ICEBERG_JDBC_PASSWORD:?Set ICEBERG_JDBC_PASSWORD in .env}
+      AWS_ACCESS_KEY_ID: ${MINIO_INGEST_ACCESS_KEY:?Set MINIO_INGEST_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_INGEST_SECRET_KEY:?Set MINIO_INGEST_SECRET_KEY in .env}
+      AWS_REGION: us-east-1
+      ODOO_JDBC_USER: ${ODOO_JDBC_USER:-odoo}
+      ODOO_JDBC_PASSWORD: ${ODOO_JDBC_PASSWORD:-}
+      DBT_PROFILES_DIR: /opt/lakehouse/dbt
+      DBT_LOG_PATH: /tmp/dbt/logs
+      DBT_SPARK_HOST: spark-thrift
+      TRINO_URL: https://trino:8443/v1/statement
+      TRINO_USER: airflow
+      TRINO_PASSWORD: ${TRINO_AIRFLOW_PASSWORD:?Set TRINO_AIRFLOW_PASSWORD in .env}
+      TRINO_CA_CERT: /opt/airflow/certs/trino.crt
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - airflow-logs:/opt/airflow/logs
+      - ./spark/jobs:/opt/lakehouse/jobs:ro
+      - ./dbt:/opt/lakehouse/dbt:ro
+      - spark-events:/tmp/spark-events
+      - ./infrastructure/trino/tls/trino.crt:/opt/airflow/certs/trino.crt:ro
+    depends_on:
+      airflow-api-server:
+        condition: service_healthy
+      spark-events-init:
+        condition: service_completed_successfully
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    image: lakehouse-airflow-spark:3.3.2-spark3.5.8
+    command: ["dag-processor"]
+    environment:
+      <<: *airflow-environment
+      DBT_PROFILES_DIR: /opt/lakehouse/dbt
+      DBT_LOG_PATH: /tmp/dbt/logs
+      DBT_SPARK_HOST: spark-thrift
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags:ro
+      - airflow-logs:/opt/airflow/logs
+      - ./dbt:/opt/lakehouse/dbt:ro
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  airflow-logs:
+
+networks:
+  odoo-datalake-v2:
+    external: true

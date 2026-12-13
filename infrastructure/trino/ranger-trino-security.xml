@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <property>
+        <name>ranger.plugin.trino.policy.rest.url</name>
+        <value>http://ranger-admin:6080</value>
+    </property>
+
+    <property>
+        <name>ranger.plugin.trino.policy.cache.dir</name>
+        <value>/tmp/ranger-policy-cache</value>
+    </property>
+
+    <property>
+        <name>ranger.plugin.trino.access.cluster.name</name>
+        <value>lakehouse-trino</value>
+    </property>
+    
+    <property>
+        <name>ranger.plugin.trino.policy.rest.client.username</name>
+        <value>${env.RANGER_POLICY_USER}</value>
+    </property>
+
+    <property>
+        <name>ranger.plugin.trino.policy.rest.client.password</name>
+        <value>${env.RANGER_POLICY_PASSWORD}</value>
+    </property>
+</configuration>

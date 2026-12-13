@@ -1,0 +1,202 @@
+# Metadata and structural key / foreign-key contracts for Gold models.
+# SCD2 integrity, catalog quality, and fact validity tests live in dbt/tests/gold/.
+
+version: 2
+
+models:
+  - name: dim_date
+    columns:
+      - name: date_key
+        description: Calendar surrogate key (yyyyMMdd; -1 for unknown).
+        tests: [not_null, unique]
+      - name: full_date
+        description: Calendar date ('1900-01-01' for unknown row date_key = -1).
+        tests: [not_null, unique]
+      - name: year_quarter
+        description: Human-readable quarter label (e.g. 2026-Q4; 'Unknown' for date_key = -1).
+      - name: month_name
+        description: Full English month name (e.g. December; 'Unknown' for date_key = -1).
+      - name: day_name
+        description: Full English day-of-week name (e.g. Saturday; 'Unknown' for date_key = -1).
+
+  - name: dim_customer
+    description: SCD2 ordered by load order (_ingestion_ts), deterministic surrogate key customer_key derived from (customer_id, write_date).
+    columns:
+      - name: customer_key
+        description: Deterministic MD5 surrogate key of (customer_id, write_date); '-1' for the unknown customer row.
+        tests: [not_null, unique]
+      - name: customer_id
+        description: Natural business key from Odoo res_partner.id (-1 for unknown).
+        tests: [not_null]
+      - name: customer_name
+        description: Customer display name (coalesce of name and complete_name).
+      - name: customer_reference
+        description: Internal customer code / reference (from Odoo res_partner.ref).
+      - name: address_type
+        description: Address role (e.g. contact, invoice, delivery; from Odoo res_partner.type).
+      - name: postal_code
+        description: Postal / ZIP code (from Odoo res_partner.zip).
+      - name: tax_id
+        description: Customer VAT / tax identification number (from Odoo res_partner.vat).
+      - name: language
+        description: Preferred language locale (from Odoo res_partner.lang).
+      - name: timezone
+        description: Preferred IANA timezone (from Odoo res_partner.tz).
+      - name: is_active
+        description: Active customer flag (from Odoo res_partner.active).
+      - name: valid_from
+        description: Start of SCD2 validity interval.
+        tests: [not_null]
+      - name: valid_to
+        description: End of SCD2 validity interval ('9999-12-31 23:59:59' for current version).
+        tests: [not_null]
+      - name: is_current
+        description: True for the latest active SCD2 version of each customer_id.
+        tests: [not_null]
+      - name: write_date
+        description: Source Odoo version timestamp; unchanged when Gold closes valid_to.
+      - name: _lakehouse_created_at
+        description: UTC dbt run start when this Gold version key was first inserted; preserved on updates.
+      - name: _lakehouse_updated_at
+        description: UTC dbt run start when modified or closed; NULL for a newly inserted current version.
+
+  - name: dim_product
+    description: Variant-owned SCD2 ordered by load order (_ingestion_ts), deterministic surrogate key product_key derived from (product_id, variant write_date, template write_date), enriched with latest product_template version having template_write_date < valid_to.
+    columns:
+      - name: product_key
+        description: Deterministic MD5 surrogate key of (product_id, variant write_date, template write_date); '-1' for the unknown product row.
+        tests: [not_null, unique]
+      - name: product_id
+        description: Natural business key from Odoo product_product.id (-1 for unknown).
+        tests: [not_null]
+      - name: product_template_id
+        description: Parent product template ID (from Odoo product_product.product_tmpl_id).
+      - name: product_name
+        description: Cleaned English product name from product_template.
+      - name: sku
+        description: Product variant SKU (from Odoo product_product.default_code).
+      - name: barcode
+        description: Barcode from product_product; NULL is preserved.
+      - name: product_type
+        description: Product classification (e.g. consu, service, combo; from product_template.type).
+      - name: list_price
+        description: Template base catalogue price (latest template version with template_write_date < valid_to); transaction prices remain in facts.
+      - name: weight
+        description: Variant weight from product_product.
+      - name: volume
+        description: Variant volume from product_product.
+      - name: is_active
+        description: Active variant flag (from product_product.active).
+      - name: is_sellable
+        description: Can-be-sold flag (from product_template.sale_ok).
+      - name: is_purchasable
+        description: Can-be-purchased flag (from product_template.purchase_ok).
+      - name: valid_from
+        description: Start of SCD2 validity interval.
+        tests: [not_null]
+      - name: valid_to
+        description: End of SCD2 validity interval ('9999-12-31 23:59:59' for current version).
+        tests: [not_null]
+      - name: is_current
+        description: True for the latest active SCD2 version of each product_id.
+        tests: [not_null]
+      - name: write_date
+        description: Source product_product version timestamp; unchanged when Gold closes valid_to.
+      - name: template_write_date
+        description: Source product_template write_date applied to this variant interval; prevents late template versions from overwriting newer values.
+      - name: _lakehouse_created_at
+        description: UTC dbt run start when this Gold version key was first inserted; preserved on updates.
+      - name: _lakehouse_updated_at
+        description: UTC dbt run start when modified or closed; NULL for a newly inserted current version.
+
+  - name: fact_sales
+    columns:
+      - name: order_id
+        description: Degenerate primary key from Odoo sale_order.id.
+        tests: [not_null, unique]
+      - name: order_number
+        description: Human-readable sales order number (e.g. S00144; from Odoo sale_order.name).
+      - name: date_key
+        description: FK to dim_date.date_key (-1 when unknown).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: customer_key
+        description: Surrogate FK to dim_customer.customer_key resolved as-of date_order ('-1' when unknown).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: order_state
+        description: Current order lifecycle state (draft, sent, sale, cancel); used by Ranger row-level filter.
+      - name: subtotal_amount
+        description: Order subtotal excluding tax (from sale_order.amount_untaxed).
+      - name: tax_amount
+        description: Order tax amount (from sale_order.amount_tax).
+      - name: total_amount
+        description: Order total including tax (from sale_order.amount_total).
+      - name: write_date
+        description: Source sale_order write_date of the current fact version; recovered for affected legacy rows.
+        tests: [not_null]
+
+  - name: fact_product_sales
+    columns:
+      - name: order_line_id
+        description: Degenerate primary key from Odoo sale_order_line.id.
+        tests: [not_null, unique]
+      - name: order_id
+        description: Degenerate FK to fact_sales.order_id.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_sales')
+                field: order_id
+      - name: order_number
+        description: Human-readable sales order number from parent sale_order.
+      - name: date_key
+        description: FK to dim_date.date_key (-1 when unknown).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: customer_key
+        description: Conformed surrogate FK to dim_customer.customer_key resolved as-of order date_order ('-1' when unknown).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: product_key
+        description: Surrogate FK to dim_product.product_key resolved as-of order date_order ('-1' when unknown).
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: line_state
+        description: Current order line lifecycle state (draft, sent, sale, cancel); used by Ranger row-level filter.
+      - name: quantity
+        description: Ordered product quantity (from sale_order_line.product_uom_qty).
+      - name: unit_price
+        description: Transaction unit price (from sale_order_line.price_unit).
+      - name: discount_percent
+        description: Line discount percentage (from sale_order_line.discount).
+      - name: line_subtotal
+        description: Line subtotal excluding tax (from sale_order_line.price_subtotal).
+      - name: line_tax
+        description: Line tax amount (from sale_order_line.price_tax).
+      - name: line_total
+        description: Line total including tax (from sale_order_line.price_total).
+      - name: write_date
+        description: Source sale_order_line write_date of the current fact version; recovered for affected legacy rows.
+        tests: [not_null]

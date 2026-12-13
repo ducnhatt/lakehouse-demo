@@ -1,0 +1,22 @@
+{
+  "table": "product_template",
+  "columns": "evolve",
+  "data_type": "freeze",
+  "missing_columns": "freeze",
+  "quarantine": true,
+  "pinned_columns": {
+    "id": "int",
+    "name": "string",
+    "default_code": "string",
+    "type": "string",
+    "categ_id": "int",
+    "uom_id": "int",
+    "company_id": "int",
+    "list_price": "decimal(38,18)",
+    "sale_ok": "boolean",
+    "purchase_ok": "boolean",
+    "active": "boolean",
+    "create_date": "timestamp_ntz",
+    "write_date": "timestamp_ntz"
+  }
+}

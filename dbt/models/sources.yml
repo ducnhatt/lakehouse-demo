@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: Raw Odoo data loaded by Spark into Iceberg.
+    schema: bronze
+    tables:
+      - name: product_product
+      - name: product_template
+      - name: res_partner
+      - name: sale_order
+      - name: sale_order_line
+      - name: test

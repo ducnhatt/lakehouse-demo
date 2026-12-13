@@ -1,0 +1,42 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetBucketLocation"],
+      "Resource": ["arn:aws:s3:::lakehouse"]
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": ["arn:aws:s3:::lakehouse"],
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": [
+            "warehouse/bronze",
+            "warehouse/bronze/*",
+            "warehouse/silver",
+            "warehouse/silver/*",
+            "warehouse/gold",
+            "warehouse/gold/*",
+            "warehouse/observability",
+            "warehouse/observability/*",
+            "warehouse/quarantine",
+            "warehouse/quarantine/*"
+          ]
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": [
+        "arn:aws:s3:::lakehouse/warehouse/bronze/*",
+        "arn:aws:s3:::lakehouse/warehouse/silver/*",
+        "arn:aws:s3:::lakehouse/warehouse/gold/*",
+        "arn:aws:s3:::lakehouse/warehouse/observability/*",
+        "arn:aws:s3:::lakehouse/warehouse/quarantine/*"
+      ]
+    }
+  ]
+}

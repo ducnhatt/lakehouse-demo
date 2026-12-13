@@ -1,0 +1,23 @@
+{
+  "table": "sale_order_line",
+  "columns": "evolve",
+  "data_type": "freeze",
+  "missing_columns": "freeze",
+  "quarantine": true,
+  "pinned_columns": {
+    "id": "int",
+    "order_id": "int",
+    "product_id": "int",
+    "order_partner_id": "int",
+    "company_id": "int",
+    "currency_id": "int",
+    "state": "string",
+    "product_uom_qty": "decimal(38,18)",
+    "price_unit": "decimal(38,18)",
+    "discount": "decimal(38,18)",
+    "price_subtotal": "decimal(38,18)",
+    "price_total": "decimal(38,18)",
+    "create_date": "timestamp_ntz",
+    "write_date": "timestamp_ntz"
+  }
+}
